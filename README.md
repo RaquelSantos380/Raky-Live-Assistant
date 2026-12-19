@@ -10,7 +10,9 @@ Painel local para o TikTok LIVE Studio, preparado para acompanhar o perfil públ
 - Atualização automática do catálogo a cada 30 segundos.
 - A busca considera apenas pets publicados e disponíveis no estoque atual, com nome, variação, preço e foto vindos da loja.
 - Eventos preparados: comentários, presentes, novos seguidores e compartilhamentos.
-- Comandos locais: `dragão`, `buscar <nome>`, `presente`, `status`.
+- **Placar de Carinho:** ranking ao vivo dos três maiores apoiadores, com medalhas e pontos equivalentes aos diamantes recebidos.
+- O placar é zerado quando uma nova LIVE é detectada e permanece na tela se o painel reconectar.
+- Comandos locais: nome do pet, `buscar <nome>`, `presente` (simula Rosa), `galaxia` (simula Galáxia), `status`.
 
 ## Teste sem transmitir
 1. Baixe o repositório em **Code → Download ZIP** e extraia a pasta.
@@ -19,7 +21,8 @@ Painel local para o TikTok LIVE Studio, preparado para acompanhar o perfil públ
 4. Aguarde a mensagem `[ Catálogo ] ... pet(s) disponíveis carregados da Raky Pets`.
 5. Digite `dragão` ou `buscar <nome do pet>` na janela preta.
 6. O painel deve mostrar o pet encontrado na publicação atual da loja, com preço, foto e disponibilidade reais.
-7. Digite `status` para ver quantos pets foram carregados.
+7. Digite `presente` e depois `galaxia` para simular presentes e conferir o Placar de Carinho. A simulação usa o mesmo visitante de teste; a Galáxia adiciona 1.000 pontos fictícios apenas para testar a visualização.
+8. Digite `status` para ver quantos pets foram carregados.
 
 Os comandos de busca são simulações locais: não iniciam transmissão nem enviam mensagens ao TikTok. Eles consultam o catálogo publicado da loja.
 
