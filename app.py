@@ -9,7 +9,7 @@ import websockets
 # Perfil público que o Raky Live Assistant deve acompanhar.
 TIKTOK_USERNAME = "@LojinhaDaRaky"
 LIVE_CHECK_INTERVAL = 60
-LIVE_RETRY_INTERVAL = 20
+LIVE_RETRY_INTERVAL = 60
 
 ROOT = Path(__file__).resolve().parent
 HTTP_HOST = "127.0.0.1"
