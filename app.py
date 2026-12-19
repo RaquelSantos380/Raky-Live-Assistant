@@ -1,13 +1,19 @@
 import asyncio
 import json
 import threading
+import unicodedata
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import websockets
 
-# Perfil público que o Raky Live Assistant deve acompanhar.
-TIKTOK_USERNAME = "@LojinhaDaRaky"
+# Perfil público acompanhado pelo Raky Live Assistant.
+TIKTOK_USERNAME = "@lojinhadaraky"
+
+# Este é o mesmo endpoint público que o site Raky Pets usa para montar a vitrine.
+CATALOG_URL = "https://tbwqkfdfzldozdrjdylo.supabase.co/functions/v1/smart-worker"
+CATALOG_REFRESH_SECONDS = 30
 LIVE_CHECK_INTERVAL = 60
 LIVE_RETRY_INTERVAL = 60
 
@@ -18,6 +24,9 @@ WS_HOST = "127.0.0.1"
 WS_PORT = 8765
 clients = set()
 tiktok_state = "aguardando"
+catalog_pets = []
+catalog_version = None
+catalog_error = None
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -58,6 +67,127 @@ async def websocket_handler(websocket):
         print("Painel desconectado.")
 
 
+def _download_catalog():
+    request = Request(
+        CATALOG_URL,
+        headers={"User-Agent": "Raky-Live-Assistant/1.0", "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=15) as response:
+        if response.status != 200:
+            raise RuntimeError(f"Catálogo respondeu HTTP {response.status}")
+        data = json.loads(response.read().decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("pets"), list):
+        raise RuntimeError("A resposta do catálogo não contém a lista de pets.")
+    return data
+
+
+async def refresh_catalog():
+    global catalog_pets, catalog_version, catalog_error
+    try:
+        data = await asyncio.to_thread(_download_catalog)
+        # O endpoint já filtra o catálogo publicado e o estoque disponível,
+        # exatamente como a vitrine pública da Raky Pets.
+        catalog_pets = [
+            pet for pet in data["pets"]
+            if isinstance(pet, dict) and pet.get("name") and pet.get("available", True)
+        ]
+        catalog_version = data.get("version")
+        catalog_error = None
+        print(f"[ Catálogo ] {len(catalog_pets)} pet(s) disponíveis carregados da Raky Pets (publicação {catalog_version}).")
+        return True
+    except Exception as exc:
+        catalog_error = str(exc)
+        print(f"[ Catálogo ] Não consegui atualizar a vitrine da Raky Pets: {exc}")
+        return False
+
+
+async def catalog_refresh_loop():
+    await refresh_catalog()
+    while True:
+        await asyncio.sleep(CATALOG_REFRESH_SECONDS)
+        await refresh_catalog()
+
+
+def normalize_text(value):
+    value = unicodedata.normalize("NFD", str(value or "").casefold())
+    value = "".join(char for char in value if unicodedata.category(char) != "Mn")
+    return " ".join(value.split())
+
+
+def find_pet_from_comment(comment):
+    normalized_comment = normalize_text(comment)
+    if not normalized_comment:
+        return None
+
+    matches = []
+    for pet in catalog_pets:
+        name = normalize_text(pet.get("name"))
+        if len(name) < 3:
+            continue
+        if name in normalized_comment:
+            # Preferência por nome exato; em frases, prefere o nome mais específico.
+            exact = normalized_comment == name
+            matches.append((exact, len(name), pet))
+
+    if not matches:
+        return None
+    matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return matches[0][2]
+
+
+def money_brl(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "Consulte a loja"
+    formatted = f"{number:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"R$ {formatted}"
+
+
+def pet_display_name(pet):
+    name = str(pet.get("name") or "Pet")
+    variation = str(pet.get("variation") or "").strip()
+    if variation and variation.casefold() != "normal":
+        return f"{name} {variation}"
+    return name
+
+
+async def show_catalog_pet(pet, requested_by=None):
+    quantity = int(pet.get("quantity") or 0)
+    stock_text = f"{quantity} disponível(is) na Raky Pets"
+    if requested_by:
+        stock_text = f"Pedido por {requested_by} • {stock_text}"
+    await broadcast({
+        "type": "pet",
+        "name": pet_display_name(pet),
+        "price": money_brl(pet.get("price")),
+        "image": pet.get("image_url") or "",
+        "stockText": stock_text,
+        "durationMs": 9000,
+    })
+
+
+async def search_and_show_pet(comment, requested_by=None):
+    if not catalog_pets:
+        await refresh_catalog()
+    pet = find_pet_from_comment(comment)
+    if not pet:
+        if catalog_error:
+            message = "Não consegui acessar o catálogo da loja agora. Vou tentar atualizar novamente."
+        else:
+            message = f"Não encontrei “{comment}” entre os pets publicados e disponíveis."
+        print(f"[ Busca ] {message}")
+        await broadcast({
+            "type": "notice",
+            "title": "🔎 Busca na Raky Pets",
+            "message": message,
+            "durationMs": 6500,
+        })
+        return
+    print(f"[ Busca ] {requested_by or 'Teste'} pediu {pet_display_name(pet)} — {money_brl(pet.get('price'))}")
+    await show_catalog_pet(pet, requested_by=requested_by)
+
+
 async def start_tiktok_listener():
     """Aguarda a LIVE pública começar e conecta sem exigir transmissão de teste."""
     global tiktok_state
@@ -72,21 +202,19 @@ async def start_tiktok_listener():
     except Exception as exc:
         tiktok_state = "biblioteca indisponível"
         print("\n[ TikTok ] Não consegui carregar a integração:", exc)
-        print("[ TikTok ] Confira a instalação da dependência TikTokLive.")
         return
 
     client = TikTokLiveClient(unique_id=TIKTOK_USERNAME)
 
     @client.on(ConnectEvent)
     async def on_connect(event):
-        nonlocal client
         global tiktok_state
         tiktok_state = "conectado"
         print(f"\n[ TikTok ] Conectado à LIVE de {TIKTOK_USERNAME}! ❤️")
         await broadcast({
             "type": "notice",
             "title": "🔴 Raky Live conectada!",
-            "message": "Os eventos reais do TikTok estão chegando.",
+            "message": "Comentários e presentes reais serão recebidos.",
             "durationMs": 5000,
         })
 
@@ -103,19 +231,13 @@ async def start_tiktok_listener():
         if not comment:
             return
         print(f"[ Comentário ] {username}: {comment}")
-        await broadcast({
-            "type": "comment",
-            "username": username,
-            "comment": comment,
-            "durationMs": 6500,
-        })
+        await search_and_show_pet(comment, requested_by=username)
 
     @client.on(GiftEvent)
     async def on_gift(event):
         gift = getattr(event, "gift", None)
         if gift is None:
             return
-        # Presentes em sequência só são contabilizados quando a sequência termina.
         if getattr(gift, "streakable", False) and getattr(event, "streaking", False):
             return
         username = getattr(getattr(event, "user", None), "nickname", None) or "Alguém"
@@ -137,7 +259,6 @@ async def start_tiktok_listener():
         @client.on(FollowEvent)
         async def on_follow(event):
             username = getattr(getattr(event, "user", None), "nickname", None) or "Alguém"
-            print(f"[ Seguidor ] {username} começou a seguir!")
             await broadcast({
                 "type": "notice",
                 "title": "💚 Novo seguidor!",
@@ -149,7 +270,6 @@ async def start_tiktok_listener():
         @client.on(ShareEvent)
         async def on_share(event):
             username = getattr(getattr(event, "user", None), "nickname", None) or "Alguém"
-            print(f"[ Compartilhamento ] {username} compartilhou a LIVE!")
             await broadcast({
                 "type": "notice",
                 "title": "📣 LIVE compartilhada!",
@@ -158,7 +278,7 @@ async def start_tiktok_listener():
             })
 
     print(f"\n[ TikTok ] Monitorando {TIKTOK_USERNAME}.")
-    print("[ TikTok ] Quando a LIVE pública começar, tentarei conectar automaticamente.")
+    print("[ TikTok ] A conexão real será tentada quando a LIVE pública começar.")
     while True:
         try:
             tiktok_state = "verificando"
@@ -167,11 +287,9 @@ async def start_tiktok_listener():
                 tiktok_state = "aguardando LIVE"
                 await asyncio.sleep(LIVE_CHECK_INTERVAL)
                 continue
-
             tiktok_state = "conectando"
             print(f"\n[ TikTok ] {TIKTOK_USERNAME} está ao vivo. Conectando...")
             task = await client.start()
-            # Aguarda a conexão terminar para poder tentar novamente.
             await task
         except asyncio.CancelledError:
             raise
@@ -182,28 +300,18 @@ async def start_tiktok_listener():
 
 
 async def console():
-    print("\nComandos de teste: dragão | pet | presente | comentario | status | sair")
+    print("\nComandos: dragão | buscar <nome> | pet | presente | comentario | status | sair")
     while True:
         command = await asyncio.to_thread(input, "> ")
-        command = command.strip().lower()
-        if command == "pet":
-            await broadcast({
-                "type": "pet",
-                "name": "Dragão de demonstração",
-                "price": "R$ 12,90",
-                "stockText": "Modo de simulação • dados fictícios",
-                "durationMs": 8000,
-            })
-        elif command in {"dragao", "dragão", "buscar dragao", "buscar dragão"}:
-            print("[ Simulação de chat ] Alguém comentou: dragão")
-            await broadcast({
-                "type": "pet",
-                "name": "Dragão",
-                "price": "R$ 12,90",
-                "stockText": "Resultado de demonstração • preço e estoque fictícios",
-                "durationMs": 8000,
-            })
-        elif command == "presente":
+        command = command.strip()
+        lowered = command.casefold()
+        if lowered == "pet":
+            print("Agora a busca usa o catálogo real. Digite: dragão ou buscar <nome do pet>.")
+        elif lowered in {"dragao", "dragão"}:
+            await search_and_show_pet("dragão", requested_by="Teste local")
+        elif lowered.startswith("buscar "):
+            await search_and_show_pet(command[7:].strip(), requested_by="Teste local")
+        elif lowered == "presente":
             await broadcast({
                 "type": "gift",
                 "username": "Visitante de teste",
@@ -211,21 +319,19 @@ async def console():
                 "points": 1,
                 "durationMs": 6000,
             })
-        elif command == "comentario":
-            await broadcast({
-                "type": "comment",
-                "username": "Visitante de teste",
-                "comment": "Que lojinha linda! ❤️",
-                "durationMs": 6500,
-            })
-        elif command == "status":
+        elif lowered == "comentario":
+            await search_and_show_pet("dragão", requested_by="Visitante de teste")
+        elif lowered == "status":
             print(f"TikTok: {tiktok_state} | Perfil: {TIKTOK_USERNAME}")
+            print(f"Catálogo: {len(catalog_pets)} pet(s) carregados | publicação: {catalog_version}")
+            if catalog_error:
+                print(f"Último erro do catálogo: {catalog_error}")
             print(f"Painéis conectados: {len(clients)}")
-        elif command in {"sair", "exit", "quit"}:
+        elif lowered in {"sair", "exit", "quit"}:
             print("Encerrando o Raky Live Assistant...")
             return
-        elif command:
-            print("Comando não reconhecido. Use: dragão, pet, presente, comentario, status ou sair")
+        elif lowered:
+            print("Comando não reconhecido. Use: dragão, buscar <nome>, presente, status ou sair")
 
 
 async def main():
@@ -233,7 +339,8 @@ async def main():
     async with websockets.serve(websocket_handler, WS_HOST, WS_PORT):
         print("\nRaky Live Assistant iniciado.")
         print(f"Abra no LIVE Studio: http://{HTTP_HOST}:{HTTP_PORT}")
-        print("Modo de simulação ativo: os comandos de teste não iniciam uma transmissão.")
+        print("Modo de simulação ativo: buscas usam o catálogo publicado da Raky Pets.")
+        asyncio.create_task(catalog_refresh_loop())
         asyncio.create_task(start_tiktok_listener())
         await console()
 
