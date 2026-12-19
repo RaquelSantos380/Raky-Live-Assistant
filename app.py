@@ -182,7 +182,7 @@ async def start_tiktok_listener():
 
 
 async def console():
-    print("\nComandos de teste: pet | presente | comentario | status | sair")
+    print("\nComandos de teste: dragão | pet | presente | comentario | status | sair")
     while True:
         command = await asyncio.to_thread(input, "> ")
         command = command.strip().lower()
@@ -192,6 +192,15 @@ async def console():
                 "name": "Dragão de demonstração",
                 "price": "R$ 12,90",
                 "stockText": "Modo de simulação • dados fictícios",
+                "durationMs": 8000,
+            })
+        elif command in {"dragao", "dragão", "buscar dragao", "buscar dragão"}:
+            print("[ Simulação de chat ] Alguém comentou: dragão")
+            await broadcast({
+                "type": "pet",
+                "name": "Dragão",
+                "price": "R$ 12,90",
+                "stockText": "Resultado de demonstração • preço e estoque fictícios",
                 "durationMs": 8000,
             })
         elif command == "presente":
@@ -216,7 +225,7 @@ async def console():
             print("Encerrando o Raky Live Assistant...")
             return
         elif command:
-            print("Comando não reconhecido. Use: pet, presente, comentario, status ou sair")
+            print("Comando não reconhecido. Use: dragão, pet, presente, comentario, status ou sair")
 
 
 async def main():
