@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raky Live Assistant</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#173b2b}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+#stage{position:relative;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;padding:28px}
+.card{display:none;align-items:center;gap:18px;min-width:420px;max-width:680px;padding:16px 22px;border:2px solid #b8e4c8;border-radius:22px;background:rgba(247,255,249,.96);box-shadow:0 10px 35px #0005;animation:pop .35s ease-out}
+.card.show{display:flex}
+#petImage{width:112px;height:112px;object-fit:contain;border-radius:16px;background:#e8f6ec}
+.info{min-width:0;flex:1}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#34875a}
+h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
+#price{font-size:25px;font-weight:800;color:#16834b}
+#stock{font-size:14px;margin-top:5px;color:#4b6958}
+#toast{display:none;position:absolute;top:9%;left:50%;transform:translateX(-50%);padding:17px 25px;border-radius:18px;background:rgba(247,255,249,.97);border:2px solid #b8e4c8;box-shadow:0 8px 28px #0004;text-align:center;min-width:300px;max-width:85%;font-size:20px;font-weight:700;color:#173b2b}
+#toast.show{display:block;animation:pop .3s ease-out}
+#toast small{display:block;font-size:14px;font-weight:500;margin-top:5px;color:#4b6958}
+#status{position:absolute;right:12px;top:12px;padding:6px 10px;border-radius:20px;background:#ffffffd9;color:#456;font-size:11px}
+#status.online{color:#176b3b}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:600px){#stage{padding:12px}.card{min-width:0;width:100%;gap:12px;padding:12px}#petImage{width:82px;height:82px}h1{font-size:21px}#price{font-size:21px}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="status">Aguardando conexão</div>
+  <section id="petCard" class="card" aria-live="polite">
+    <img id="petImage" alt="" src="">
+    <div class="info">
+      <div class="eyebrow">Raky Pets • encontrado na loja</div>
+      <h1 id="petName">Pet</h1>
+      <div id="price"></div>
+      <div id="stock"></div>
+    </div>
+  </section>
+  <section id="toast" aria-live="polite"></section>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const petCard = $("petCard"), toast = $("toast"), status = $("status");
+  let petTimer, toastTimer, socket;
+  function showPet(data) {
+    $("petName").textContent = data.name || "Pet";
+    $("price").textContent = data.price || "Consulte a loja";
+    $("stock").textContent = data.stockText || (data.available === false ? "Indisponível no momento" : "Disponível na Raky Pets");
+    $("petImage").src = data.image || "";
+    $("petImage").style.visibility = data.image ? "visible" : "hidden";
+    petCard.classList.add("show");
+    clearTimeout(petTimer);
+    petTimer = setTimeout(() => petCard.classList.remove("show"), Number(data.durationMs) || 8000);
+  }
+  function showToast(title, detail, duration=5000) {
+    toast.replaceChildren();
+    toast.append(document.createTextNode(title || ""));
+    if (detail) { const small=document.createElement("small"); small.textContent=detail; toast.append(small); }
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>toast.classList.remove("show"),duration);
+  }
+  function handle(event) {
+    if (!event || typeof event !== "object") return;
+    if (event.type === "pet") showPet(event);
+    if (event.type === "gift") showToast("🎁 " + (event.username || "Alguém") + " enviou " + (event.giftName || "um presente") + "!", (event.points ? "+"+event.points+" pontos de apoio" : "Obrigado pelo carinho!"), Number(event.durationMs)||6000);
+    if (event.type === "notice") showToast(event.title || "❤️ Raky Pets", event.message || "", Number(event.durationMs)||5000);
+    if (event.type === "milestone") showToast("🌟 Meta alcançada!", event.message || "", Number(event.durationMs)||7000);
+  }
+  function connect() {
+    try {
+      socket = new WebSocket("ws://127.0.0.1:8765");
+      socket.onopen = () => { status.textContent="Conectado"; status.classList.add("online"); };
+      socket.onmessage = message => { try { handle(JSON.parse(message.data)); } catch(e) {} };
+      socket.onclose = () => { status.textContent="Reconectando…"; status.classList.remove("online"); setTimeout(connect,3000); };
+      socket.onerror = () => socket.close();
+    } catch(e) { status.textContent="Aguardando programa local"; setTimeout(connect,3000); }
+  }
+  window.RakyOverlay = { showPet, showToast, handle };
+  if (new URLSearchParams(location.search).get("demo")==="1") {
+    showPet({name:"Pet de demonstração",price:"R$ 12,90",stockText:"Prévia visual • dados fictícios",durationMs:8000});
+  }
+  connect();
+})();
+</script>
+</body>
+</html>
