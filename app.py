@@ -1,4 +1,5 @@
 import asyncio
+import difflib
 import json
 import threading
 import unicodedata
@@ -119,21 +120,43 @@ def find_pet_from_comment(comment):
     if not normalized_comment:
         return None
 
+    # "buscar baile" e "baile" são tratados da mesma forma.
+    for prefix in ("buscar ", "procura ", "procurar ", "quero ", "tem ", "mostra "):
+        if normalized_comment.startswith(prefix):
+            normalized_comment = normalized_comment[len(prefix):].strip()
+            break
+    if len(normalized_comment) < 3:
+        return None
+
     matches = []
     for pet in catalog_pets:
         name = normalize_text(pet.get("name"))
         if len(name) < 3:
             continue
+        if normalized_comment == name:
+            return pet
         if name in normalized_comment:
-            # Preferência por nome exato; em frases, prefere o nome mais específico.
-            exact = normalized_comment == name
-            matches.append((exact, len(name), pet))
+            matches.append((1.0, len(name), pet))
+            continue
+        name_tokens = name.split()
+        query_tokens = normalized_comment.split()
+        if any(token.startswith(normalized_comment) for token in name_tokens):
+            matches.append((0.96, len(name), pet))
+            continue
+        if any(token in name_tokens for token in query_tokens if len(token) >= 3):
+            matches.append((0.90, len(name), pet))
+            continue
+
+        score = difflib.SequenceMatcher(None, normalized_comment, name).ratio()
+        for token in name_tokens:
+            score = max(score, difflib.SequenceMatcher(None, normalized_comment, token).ratio())
+        if score >= 0.52:
+            matches.append((score, len(name), pet))
 
     if not matches:
         return None
     matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
     return matches[0][2]
-
 
 def money_brl(value):
     try:
@@ -300,7 +323,7 @@ async def start_tiktok_listener():
 
 
 async def console():
-    print("\nComandos: dragão | buscar <nome> | pet | presente | comentario | status | sair")
+    print("\nComandos: digite o nome do pet diretamente | buscar <nome> (opcional) | presente | status | sair")
     while True:
         command = await asyncio.to_thread(input, "> ")
         command = command.strip()
@@ -311,6 +334,8 @@ async def console():
             await search_and_show_pet("dragão", requested_by="Teste local")
         elif lowered.startswith("buscar "):
             await search_and_show_pet(command[7:].strip(), requested_by="Teste local")
+        elif lowered not in {"presente", "comentario", "status", "sair", "exit", "quit"} and lowered:
+            await search_and_show_pet(command, requested_by="Teste local")
         elif lowered == "presente":
             await broadcast({
                 "type": "gift",
@@ -331,7 +356,7 @@ async def console():
             print("Encerrando o Raky Live Assistant...")
             return
         elif lowered:
-            print("Comando não reconhecido. Use: dragão, buscar <nome>, presente, status ou sair")
+            print("Comando não reconhecido. Digite o nome do pet diretamente, ou use: presente, status ou sair")
 
 
 async def main():
