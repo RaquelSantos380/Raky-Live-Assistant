@@ -86,6 +86,7 @@ async def websocket_handler(websocket):
     clients.add(websocket)
     print("Painel conectado! ❤️")
     try:
+        await websocket.send(json.dumps(leaderboard_payload(), ensure_ascii=False))
         await websocket.wait_closed()
     finally:
         clients.discard(websocket)
