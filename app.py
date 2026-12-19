@@ -267,7 +267,7 @@ async def start_tiktok_listener():
         diamonds = int(getattr(gift, "diamond_count", 0) or 0)
         label = f"{quantity}x {gift_name}" if quantity > 1 else gift_name
         points = diamonds * quantity
-        print(f"[ Presente ] {username} enviou {label} ({points} diamantes)")
+        print(f"[ Presente ] {username} enviou {label}")
         await broadcast({
             "type": "gift",
             "username": username,
