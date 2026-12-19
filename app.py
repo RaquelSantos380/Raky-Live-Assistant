@@ -263,11 +263,14 @@ async def start_tiktok_listener():
             return
         username = getattr(getattr(event, "user", None), "nickname", None) or "Alguém"
         gift_name = getattr(gift, "name", None) or "presente"
-        quantity = max(1, int(getattr(event, "repeat_count", 1) or 1))label = f"{quantity}x {gift_name}" if quantity > 1 else gift_nameprint(f"[ Presente ] {username} enviou {label}")
+        quantity = max(1, int(getattr(event, "repeat_count", 1) or 1))
+        label = f"{quantity}x {gift_name}" if quantity > 1 else gift_name
+        print(f"[ Presente ] {username} enviou {label}")
         await broadcast({
             "type": "gift",
             "username": username,
-            "giftName": label,"durationMs": 6500,
+            "giftName": label,
+            "durationMs": 6500,
         })
 
     if FollowEvent is not None:
