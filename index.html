@@ -22,14 +22,6 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
 #toast small{display:block;font-size:14px;font-weight:500;margin-top:5px;color:#4b6958}
 #status{position:absolute;right:12px;top:12px;padding:6px 10px;border-radius:20px;background:#ffffffd9;color:#456;font-size:11px}
 #status.online{color:#176b3b}
-#loveBoard{position:absolute;right:22px;top:58px;width:270px;padding:15px 17px;border:2px solid #b8e4c8;border-radius:18px;background:rgba(247,255,249,.96);box-shadow:0 8px 28px #0004;color:#173b2b}
-#loveBoard h2{font-size:17px;margin:0 0 10px;text-align:center}
-#loveBoard ol{list-style:none;margin:0;padding:0}
-#loveBoard li{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #dcefe2;font-size:14px}
-#loveBoard .medal{font-size:19px;width:25px;text-align:center}
-#loveBoard .supporter{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-weight:700}
-#loveBoard .score{font-weight:800;color:#16834b;white-space:nowrap}
-#loveBoard .empty{font-size:13px;text-align:center;color:#4b6958;padding:8px 0}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:600px){#stage{padding:12px}.card{min-width:0;width:100%;gap:12px;padding:12px}#petImage{width:82px;height:82px}h1{font-size:21px}#price{font-size:21px}}
 </style>
@@ -75,37 +67,11 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>toast.classList.remove("show"),duration);
   }
-  function showLeaderboard(ranking) {
-    const list = $("ranking");
-    list.replaceChildren();
-    if (!Array.isArray(ranking) || ranking.length === 0) {
-      const empty = document.createElement("li");
-      empty.className = "empty";
-      empty.textContent = "Aguardando os primeiros presentes…";
-      list.append(empty);
-      return;
-    }
-    const medals = ["🥇", "🥈", "🥉"];
-    ranking.slice(0, 3).forEach((person, index) => {
-      const item = document.createElement("li");
-      const medal = document.createElement("span");
-      medal.className = "medal";
-      medal.textContent = medals[index];
-      const name = document.createElement("span");
-      name.className = "supporter";
-      name.textContent = person.username || "Apoiador";
-      const score = document.createElement("span");
-      score.className = "score";
-      score.textContent = Number(person.points || 0).toLocaleString("pt-BR") + " pts";
-      item.append(medal, name, score);
-      list.append(item);
-    });
-  }
   function handle(event) {
     if (!event || typeof event !== "object") return;
     if (event.type === "leaderboard") showLeaderboard(event.ranking);
     if (event.type === "pet") showPet(event);
-    if (event.type === "gift") showToast("🎁 " + (event.username || "Alguém") + " enviou " + (event.giftName || "um presente") + "!", (event.points ? "+"+event.points+" diamantes de apoio" : "Obrigado pelo carinho!"), Number(event.durationMs)||6000);
+    if (event.type === "gift") showToast("🎁 " + (event.username || "Alguém") + " enviou " + (event.giftName || "um presente") + "!", "Muito obrigada pelo presente e pelo carinho! ❤️", Number(event.durationMs)||6000);
     if (event.type === "comment") showToast("💬 " + (event.username || "Visitante") + " comentou:", event.comment || "", Number(event.durationMs)||6500);
     if (event.type === "notice") showToast(event.title || "❤️ Raky Pets", event.message || "", Number(event.durationMs)||5000);
     if (event.type === "milestone") showToast("🌟 Meta alcançada!", event.message || "", Number(event.durationMs)||7000);
