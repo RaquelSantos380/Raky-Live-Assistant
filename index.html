@@ -70,15 +70,61 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
     if (event.type === "notice") showToast(event.title || "❤️ Raky Pets", event.message || "", Number(event.durationMs)||5000);
     if (event.type === "milestone") showToast("🌟 Meta alcançada!", event.message || "", Number(event.durationMs)||7000);
   }
-  function connect() {
-    try {
-      socket = new WebSocket("ws://127.0.0.1:8765");
-      socket.onopen = () => { status.textContent="Conectado"; status.classList.add("online"); };
-      socket.onmessage = message => { try { handle(JSON.parse(message.data)); } catch(e) {} };
-      socket.onclose = () => { status.textContent="Reconectando…"; status.classList.remove("online"); setTimeout(connect,3000); };
-      socket.onerror = () => socket.close();
-    } catch(e) { status.textContent="Aguardando programa local"; setTimeout(connect,3000); }
+  let retryCount = 0, retryTimer = null, connectTimer = null;
+  const maxRetries = 5;
+  function setOffline(message) {
+    status.textContent = message || "Programa local desconectado · toque para tentar";
+    status.classList.remove("online");
+    status.title = "Toque para tentar conectar novamente";
+    status.style.cursor = "pointer";
   }
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    clearTimeout(connectTimer);
+    if (retryCount >= maxRetries) {
+      setOffline("Sem conexão · toque para tentar novamente");
+      return;
+    }
+    const delay = Math.min(1000 * (2 ** retryCount), 10000);
+    retryCount += 1;
+    setOffline("Aguardando programa local… (" + retryCount + "/" + maxRetries + ")");
+    retryTimer = setTimeout(connect, delay);
+  }
+  function connect() {
+    clearTimeout(retryTimer);
+    clearTimeout(connectTimer);
+    try {
+      if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+      status.textContent = "Conectando…";
+      status.classList.remove("online");
+      socket = new WebSocket("ws://127.0.0.1:8765");
+      const current = socket;
+      connectTimer = setTimeout(() => {
+        if (current.readyState === WebSocket.CONNECTING) current.close();
+      }, 4000);
+      current.onopen = () => {
+        clearTimeout(connectTimer);
+        retryCount = 0;
+        status.textContent = "Conectado";
+        status.classList.add("online");
+        status.style.cursor = "default";
+        status.title = "";
+      };
+      current.onmessage = message => { try { handle(JSON.parse(message.data)); } catch(e) {} };
+      current.onclose = () => {
+        clearTimeout(connectTimer);
+        scheduleRetry();
+      };
+      current.onerror = () => current.close();
+    } catch(e) {
+      scheduleRetry();
+    }
+  }
+  status.addEventListener("click", () => {
+    if (socket && socket.readyState === WebSocket.OPEN) return;
+    retryCount = 0;
+    connect();
+  });
   window.RakyOverlay = { showPet, showToast, handle };
   if (new URLSearchParams(location.search).get("demo")==="1") {
     showPet({name:"Pet de demonstração",price:"R$ 12,90",stockText:"Prévia visual • dados fictícios",durationMs:8000});
