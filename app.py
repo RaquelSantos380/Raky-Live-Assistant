@@ -365,7 +365,7 @@ async def console():
             await search_and_show_pet("dragão", requested_by="Teste local")
         elif lowered.startswith("buscar "):
             await search_and_show_pet(command[7:].strip(), requested_by="Teste local")
-        elif lowered not in {"presente", "comentario", "status", "sair", "exit", "quit"} and lowered:
+        elif lowered not in {"presente", "galaxia", "comentario", "status", "sair", "exit", "quit"} and lowered:
             await search_and_show_pet(command, requested_by="Teste local")
         elif lowered in {"presente", "galaxia"}:
             demo_name = "Galáxia" if lowered == "galaxia" else "Rosa"
