@@ -1,21 +1,27 @@
 # Raky Live Assistant
 
-Painel de transmissão para o TikTok LIVE Studio, integrado ao catálogo Raky Pets.
+Painel de transmissão para o TikTok LIVE Studio, integrado futuramente ao catálogo Raky Pets.
 
-## Módulos planejados
-- Cartões de pets e preços consultados do catálogo Raky Pets.
-- Fila de exibição com 8 segundos por cartão e cooldown independente de 15 segundos por pet.
-- Reconhecimento de presentes por valor em moedas, com pontuação acumulada por pessoa.
-- Alertas automáticos da loja e respostas visuais a perguntas frequentes.
-- Controles de pausa, retomada e limpeza da fila.
+## O que já existe
+- `index.html`: painel visual para adicionar como fonte de navegador no TikTok LIVE Studio.
+- `app.py`: ponte local de teste entre o computador e o painel.
+- `iniciar_windows.bat`: instalador/iniciador simples para Windows.
+- Cartões de pets e alertas de presentes usando eventos simulados.
 
-## Arquitetura
-- `index.html`: overlay web adicionado ao LIVE Studio como fonte de link.
-- Aplicação local: conecta-se ao chat da LIVE e envia eventos ao overlay.
-- Catálogo: consulta segura ao Supabase da Raky Pets; credenciais privilegiadas nunca ficam no navegador nem neste repositório.
+## Primeiro teste no Windows
+1. Baixe o repositório pelo botão **Code → Download ZIP** no GitHub e extraia a pasta.
+2. Instale o Python 3, se ainda não estiver instalado. Durante a instalação, marque **Add Python to PATH**.
+3. Dê dois cliques em `iniciar_windows.bat`.
+4. Deixe a janela preta aberta. Ela precisa continuar rodando.
+5. No TikTok LIVE Studio, mantenha a fonte de navegador com o link publicado do painel. O painel e o programa precisam estar no mesmo computador.
+6. Na janela preta, digite `pet` e pressione Enter. Depois teste `presente`.
 
-## Desenvolvimento
-A primeira versão será testada com eventos simulados antes de conectar à LIVE real. A leitura do TikTok LIVE poderá depender de uma biblioteca comunitária não oficial e de mudanças do próprio TikTok.
+Se o teste funcionar, o cartão do pet e o aviso de presente aparecerão no painel. Para encerrar, digite `sair`.
+
+## Importante
+Esta etapa usa eventos fictícios apenas para validar a comunicação local. **Ainda não lê comentários nem presentes reais do TikTok**, e ainda não consulta o Supabase/Raky Pets. Essa integração será feita nas próximas etapas.
+
+A leitura de eventos do TikTok LIVE pode depender de biblioteca comunitária não oficial e pode mudar quando o TikTok alterar seu sistema.
 
 ## Segurança
-Não publique senhas, tokens de sessão, chaves service-role ou credenciais privadas neste repositório.
+Não publique senhas, tokens de sessão, chaves service-role ou credenciais privadas neste repositório. Credenciais privilegiadas nunca devem ficar no navegador.
