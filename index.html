@@ -70,7 +70,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
     if (event.type === "notice") showToast(event.title || "❤️ Raky Pets", event.message || "", Number(event.durationMs)||5000);
     if (event.type === "milestone") showToast("🌟 Meta alcançada!", event.message || "", Number(event.durationMs)||7000);
   }
-  let retryCount = 0, retryTimer = null, connectTimer = null;
+  let retryCount = 0, retryTimer = null, connectTimer = null, stableTimer = null;
   const maxRetries = 5;
   function setOffline(message) {
     status.textContent = message || "Programa local desconectado · toque para tentar";
@@ -81,6 +81,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
   function scheduleRetry() {
     clearTimeout(retryTimer);
     clearTimeout(connectTimer);
+    clearTimeout(stableTimer);
     if (retryCount >= maxRetries) {
       setOffline("Sem conexão · toque para tentar novamente");
       return;
@@ -93,6 +94,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
   function connect() {
     clearTimeout(retryTimer);
     clearTimeout(connectTimer);
+    clearTimeout(stableTimer);
     try {
       if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
       status.textContent = "Conectando…";
@@ -104,7 +106,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
       }, 4000);
       current.onopen = () => {
         clearTimeout(connectTimer);
-        retryCount = 0;
+        stableTimer = setTimeout(() => { retryCount = 0; }, 30000);
         status.textContent = "Conectado";
         status.classList.add("online");
         status.style.cursor = "default";
@@ -113,6 +115,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
       current.onmessage = message => { try { handle(JSON.parse(message.data)); } catch(e) {} };
       current.onclose = () => {
         clearTimeout(connectTimer);
+        clearTimeout(stableTimer);
         scheduleRetry();
       };
       current.onerror = () => current.close();
