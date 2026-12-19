@@ -1,27 +1,31 @@
 # Raky Live Assistant
 
-Painel de transmissão para o TikTok LIVE Studio, integrado futuramente ao catálogo Raky Pets.
+Painel local para o TikTok LIVE Studio, preparado para acompanhar o perfil público **@LojinhaDaRaky**.
 
-## O que já existe
-- `index.html`: painel visual para adicionar como fonte de navegador no TikTok LIVE Studio.
-- `app.py`: ponte local de teste entre o computador e o painel.
-- `iniciar_windows.bat`: instalador/iniciador simples para Windows.
-- Cartões de pets e alertas de presentes usando eventos simulados.
+## O que está preparado
+- `index.html`: painel visual com cartões de pets, alertas de presentes, comentários e avisos.
+- `app.py`: ponte local entre o computador e o painel, com modo de simulação e monitoramento da LIVE.
+- `iniciar_windows.bat`: instala as dependências e inicia o programa.
+- Integração com TikTokLive: verifica periodicamente se `@LojinhaDaRaky` iniciou uma LIVE pública e tenta conectar automaticamente.
+- Eventos preparados: comentários, presentes (com filtro de sequência), novos seguidores e compartilhamentos.
+- Comandos de simulação: `pet`, `presente`, `comentario` e `status`.
 
-## Primeiro teste no Windows
-1. Baixe o repositório pelo botão **Code → Download ZIP** no GitHub e extraia a pasta.
-2. Instale o Python 3, se ainda não estiver instalado. Durante a instalação, marque **Add Python to PATH**.
-3. Dê dois cliques em `iniciar_windows.bat`.
-4. Deixe a janela preta aberta. Ela precisa continuar rodando.
-5. No TikTok LIVE Studio, mantenha a fonte de navegador com o link publicado do painel. O painel e o programa precisam estar no mesmo computador.
-6. Na janela preta, digite `pet` e pressione Enter. Depois teste `presente`.
+## Teste sem transmitir
+1. Baixe o repositório em **Code → Download ZIP** e extraia a pasta.
+2. Execute `iniciar_windows.bat`.
+3. Deixe a janela preta aberta e mantenha a fonte de navegador do LIVE Studio apontando para o painel local.
+4. Digite `pet`, `presente` ou `comentario` na janela preta para simular os eventos.
+5. Digite `status` para ver o estado do monitoramento do TikTok.
 
-Se o teste funcionar, o cartão do pet e o aviso de presente aparecerão no painel. Para encerrar, digite `sair`.
+Os comandos de simulação não iniciam uma transmissão e não enviam nada para o TikTok.
 
-## Importante
-Esta etapa usa eventos fictícios apenas para validar a comunicação local. **Ainda não lê comentários nem presentes reais do TikTok**, e ainda não consulta o Supabase/Raky Pets. Essa integração será feita nas próximas etapas.
+## Quando entrar ao vivo
+Com o programa aberto, ele verifica a LIVE pública de `@LojinhaDaRaky` aproximadamente uma vez por minuto. Quando detectar a transmissão, tenta conectar e encaminhar comentários, presentes, novos seguidores e compartilhamentos para o painel.
 
-A leitura de eventos do TikTok LIVE pode depender de biblioteca comunitária não oficial e pode mudar quando o TikTok alterar seu sistema.
+A conexão real ainda precisa ser validada durante uma LIVE pública. A biblioteca TikTokLive é comunitária/não oficial e pode deixar de funcionar se o TikTok mudar seu protocolo. Não é necessário fornecer senha, cookie ou código de sessão do TikTok.
 
-## Segurança
-Não publique senhas, tokens de sessão, chaves service-role ou credenciais privadas neste repositório. Credenciais privilegiadas nunca devem ficar no navegador.
+## Observações
+- O Python e o painel precisam ficar abertos no mesmo computador.
+- O endereço local do painel é `http://127.0.0.1:8000`.
+- O monitoramento do TikTok depende de conexão com a internet.
+- Se a biblioteca não instalar ou não carregar, a simulação local continua sendo útil para testar o visual e a ponte.
