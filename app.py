@@ -28,6 +28,30 @@ tiktok_state = "aguardando"
 catalog_pets = []
 catalog_version = None
 catalog_error = None
+# Pontuação temporária: começa do zero em cada nova LIVE detectada.
+leaderboard = {}
+live_session_active = False
+
+
+def leaderboard_payload():
+    ranking = sorted(
+        ({"username": name, "points": points} for name, points in leaderboard.items()),
+        key=lambda item: (-item["points"], item["username"].casefold()),
+    )[:3]
+    return {"type": "leaderboard", "ranking": ranking, "durationMs": 0}
+
+
+async def reset_leaderboard():
+    leaderboard.clear()
+    await broadcast({"type": "leaderboard", "ranking": [], "durationMs": 0})
+    print("[ Placar ] Nova LIVE: placar zerado. ❤️")
+
+
+async def add_supporter_points(username, points):
+    if points <= 0:
+        return
+    leaderboard[username] = leaderboard.get(username, 0) + points
+    await broadcast(leaderboard_payload())
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -270,6 +294,7 @@ async def start_tiktok_listener():
         label = f"{quantity}x {gift_name}" if quantity > 1 else gift_name
         points = diamonds * quantity
         print(f"[ Presente ] {username} enviou {label} ({points} diamantes)")
+        await add_supporter_points(username, points)
         await broadcast({
             "type": "gift",
             "username": username,
@@ -302,14 +327,19 @@ async def start_tiktok_listener():
 
     print(f"\n[ TikTok ] Monitorando {TIKTOK_USERNAME}.")
     print("[ TikTok ] A conexão real será tentada quando a LIVE pública começar.")
+    global live_session_active
     while True:
         try:
             tiktok_state = "verificando"
             is_live = await client.is_live()
             if not is_live:
                 tiktok_state = "aguardando LIVE"
+                live_session_active = False
                 await asyncio.sleep(LIVE_CHECK_INTERVAL)
                 continue
+            if not live_session_active:
+                live_session_active = True
+                await reset_leaderboard()
             tiktok_state = "conectando"
             print(f"\n[ TikTok ] {TIKTOK_USERNAME} está ao vivo. Conectando...")
             task = await client.start()
@@ -323,25 +353,29 @@ async def start_tiktok_listener():
 
 
 async def console():
-    print("\nComandos: digite o nome do pet diretamente | buscar <nome> (opcional) | presente | status | sair")
+    print("\nComandos: nome do pet | presente (simula Rosa) | galaxia (simula Galáxia) | status | sair")
     while True:
         command = await asyncio.to_thread(input, "> ")
         command = command.strip()
         lowered = command.casefold()
         if lowered == "pet":
-            print("Agora a busca usa o catálogo real. Digite: dragão ou buscar <nome do pet>.")
+            print("Agora a busca usa o catálogo real. Digite o nome do pet.")
         elif lowered in {"dragao", "dragão"}:
             await search_and_show_pet("dragão", requested_by="Teste local")
         elif lowered.startswith("buscar "):
             await search_and_show_pet(command[7:].strip(), requested_by="Teste local")
         elif lowered not in {"presente", "comentario", "status", "sair", "exit", "quit"} and lowered:
             await search_and_show_pet(command, requested_by="Teste local")
-        elif lowered == "presente":
+        elif lowered in {"presente", "galaxia"}:
+            demo_name = "Galáxia" if lowered == "galaxia" else "Rosa"
+            demo_points = 1000 if lowered == "galaxia" else 1
+            demo_user = "Visitante de teste"
+            await add_supporter_points(demo_user, demo_points)
             await broadcast({
                 "type": "gift",
-                "username": "Visitante de teste",
-                "giftName": "Rosa",
-                "points": 1,
+                "username": demo_user,
+                "giftName": demo_name,
+                "points": demo_points,
                 "durationMs": 6000,
             })
         elif lowered == "comentario":
