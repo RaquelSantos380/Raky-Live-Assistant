@@ -28,12 +28,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
 </head>
 <body>
 <div id="stage">
-  <div id="status">Aguardando conexão</div>
-  <aside id="loveBoard" aria-live="polite">
-    <h2>❤️ Placar de Carinho</h2>
-    <ol id="ranking"><li class="empty">Aguardando os primeiros presentes…</li></ol>
-  </aside>
-  <section id="petCard" class="card" aria-live="polite">
+  <div id="status">Aguardando conexão</div><section id="petCard" class="card" aria-live="polite">
     <img id="petImage" alt="" src="">
     <div class="info">
       <div class="eyebrow">Raky Pets • encontrado na loja</div>
@@ -68,9 +63,7 @@ h1{font-size:27px;line-height:1.1;margin:5px 0;color:#173b2b}
     toastTimer=setTimeout(()=>toast.classList.remove("show"),duration);
   }
   function handle(event) {
-    if (!event || typeof event !== "object") return;
-    if (event.type === "leaderboard") showLeaderboard(event.ranking);
-    if (event.type === "pet") showPet(event);
+    if (!event || typeof event !== "object") return;if (event.type === "pet") showPet(event);
     if (event.type === "gift") showToast("🎁 " + (event.username || "Alguém") + " enviou " + (event.giftName || "um presente") + "!", "Muito obrigada pelo presente e pelo carinho! ❤️", Number(event.durationMs)||6000);
     if (event.type === "comment") showToast("💬 " + (event.username || "Visitante") + " comentou:", event.comment || "", Number(event.durationMs)||6500);
     if (event.type === "notice") showToast(event.title || "❤️ Raky Pets", event.message || "", Number(event.durationMs)||5000);
