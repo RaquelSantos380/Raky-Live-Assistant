@@ -113,48 +113,145 @@ def normalize_text(value):
     return " ".join(value.split())
 
 
-def find_pet_from_comment(comment):
-    normalized_comment = normalize_text(comment)
-    if not normalized_comment:
-        return None
+# Índice independente para cada combinação solicitada durante esta execução.
+rotation_positions = {}
 
-    # "buscar baile" e "baile" são tratados da mesma forma.
-    for prefix in ("buscar ", "procura ", "procurar ", "quero ", "tem ", "mostra "):
-        if normalized_comment.startswith(prefix):
-            normalized_comment = normalized_comment[len(prefix):].strip()
+CATEGORY_ALIASES = {
+    "brinquedo": "B", "brinquedos": "B", "toy": "B", "toys": "B",
+    "roupa": "P", "roupas": "P", "clothing": "P", "clothes": "P",
+    "figurinha": "G", "figurinhas": "G", "sticker": "G", "stickers": "G",
+    "veiculo": "V", "veiculos": "V", "vehicle": "V", "vehicles": "V",
+    "comida": "C", "comidas": "C", "food": "C", "foods": "C",
+    "carrinho": "S", "carrinhos": "S", "carrinho de bebe": "S",
+    "stroller": "S", "strollers": "S",
+}
+
+VARIATION_ALIASES = {
+    "normal": "NORMAL", "norm": "NORMAL",
+    "mega": "MEGA", "m": "MEGA",
+    "neon": "NEON", "n": "NEON",
+    "fly": "FLY", "voador": "FLY",
+    "ride": "RIDE", "montavel": "RIDE",
+    "nfr": "NFR", "nr": "NR", "fr": "FR", "mr": "MR",
+    "mfr": "MFR", "nf": "NF", "mf": "MF",
+}
+
+
+def _variation_code(value):
+    value = normalize_text(value).replace(" ", "").upper()
+    return value or "NORMAL"
+
+
+def _parse_pet_request(comment):
+    text = normalize_text(comment)
+    for prefix in ("buscar ", "procura ", "procurar ", "quero ", "tem ", "mostra ", "quanto e ", "quanto "):
+        if text.startswith(prefix):
+            text = text[len(prefix):].strip()
             break
-    if len(normalized_comment) < 3:
+
+    words = text.split()
+    category = None
+    variation_terms = []
+    name_words = []
+    i = 0
+    while i < len(words):
+        # Reconhece "carrinho de bebe" como uma categoria só.
+        if words[i:i + 3] == ["carrinho", "de", "bebe"]:
+            category = "S"
+            i += 3
+            continue
+        word = words[i]
+        if word in CATEGORY_ALIASES:
+            category = CATEGORY_ALIASES[word]
+        elif word in VARIATION_ALIASES:
+            variation_terms.append(VARIATION_ALIASES[word])
+        else:
+            name_words.append(word)
+        i += 1
+
+    # Siglas compostas podem vir coladas ao nome ou separadas.
+    name_query = " ".join(name_words).strip()
+    return name_query, category, tuple(variation_terms)
+
+
+def _matches_requested_variation(pet, requested):
+    if not requested:
+        return True
+    code = _variation_code(pet.get("variation"))
+    for term in requested:
+        if term == "NORMAL" and code != "NORMAL":
+            return False
+        if term == "MEGA" and not code.startswith("M"):
+            return False
+        if term == "NEON" and not code.startswith("N"):
+            return False
+        if term == "FLY" and "F" not in code:
+            return False
+        if term == "RIDE" and "R" not in code:
+            return False
+        if term not in {"NORMAL", "MEGA", "NEON", "FLY", "RIDE"} and code != term:
+            return False
+    return True
+
+
+def find_pet_from_comment(comment):
+    name_query, requested_category, requested_variation = _parse_pet_request(comment)
+    if len(name_query) < 2:
         return None
 
     matches = []
     for pet in catalog_pets:
         name = normalize_text(pet.get("name"))
-        if len(name) < 3:
-            continue
-        if normalized_comment == name:
-            return pet
-        if name in normalized_comment:
-            matches.append((1.0, len(name), pet))
-            continue
-        name_tokens = name.split()
-        query_tokens = normalized_comment.split()
-        if any(token.startswith(normalized_comment) for token in name_tokens):
-            matches.append((0.96, len(name), pet))
-            continue
-        if any(token in name_tokens for token in query_tokens if len(token) >= 3):
-            matches.append((0.90, len(name), pet))
+        if len(name) < 2:
             continue
 
-        score = difflib.SequenceMatcher(None, normalized_comment, name).ratio()
-        for token in name_tokens:
-            score = max(score, difflib.SequenceMatcher(None, normalized_comment, token).ratio())
+        # No catálogo da Raky, as categorias não-pet são códigos no campo
+        # variation: B/P/G/V/C/S. O restante representa a variação do pet.
+        stored_code = _variation_code(pet.get("variation"))
+        item_category = stored_code if stored_code in {"B", "P", "G", "V", "C", "S"} else "pet"
+        if requested_category:
+            if item_category != requested_category:
+                continue
+        elif item_category != "pet":
+            # Uma busca simples por nome não deve misturar pets com brinquedos,
+            # roupas, veículos ou outras categorias.
+            continue
+
+        if not _matches_requested_variation(pet, requested_variation):
+            continue
+
+        if name_query == name:
+            score = 1.0
+        elif name_query in name:
+            score = 0.98
+        elif any(token.startswith(name_query) for token in name.split()):
+            score = 0.94
+        else:
+            name_tokens = name.split()
+            query_tokens = name_query.split()
+            if all(any(q == n or n.startswith(q) for n in name_tokens) for q in query_tokens):
+                score = 0.92
+            else:
+                score = difflib.SequenceMatcher(None, name_query, name).ratio()
+                for token in name_tokens:
+                    score = max(score, difflib.SequenceMatcher(None, name_query, token).ratio())
         if score >= 0.52:
             matches.append((score, len(name), pet))
 
     if not matches:
         return None
+
     matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    return matches[0][2]
+    best_score, best_length, _ = matches[0]
+    # A alternância ocorre somente entre resultados do mesmo nome e filtros.
+    best_matches = [
+        pet for score, length, pet in matches
+        if score == best_score and length == best_length
+    ]
+    rotation_key = (name_query, requested_category or "pet", requested_variation)
+    position = rotation_positions.get(rotation_key, 0) % len(best_matches)
+    rotation_positions[rotation_key] = position + 1
+    return best_matches[position]
 
 def money_brl(value):
     try:
