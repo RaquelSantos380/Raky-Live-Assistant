@@ -9,6 +9,7 @@ Painel local para o TikTok LIVE Studio, preparado para acompanhar o perfil públ
 - Busca de pets no mesmo endpoint público usado pela vitrine da Raky Pets (`smart-worker`).
 - Atualização automática do catálogo a cada 30 segundos.
 - A busca considera apenas pets publicados e disponíveis no estoque atual, com nome, variação, preço e foto vindos da loja.
+- Resultados repetidos alternam em ciclo, com contador separado por nome, variação e categoria; pedidos de brinquedos/roupas/veículos não se misturam com pets.
 - Eventos preparados: comentários, presentes, novos seguidores e compartilhamentos.
 - Comandos locais: nome do pet, `buscar <nome>`, `presente` (simula Rosa), `galaxia` (simula Galáxia), `status`.
 
